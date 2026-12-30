@@ -1,0 +1,303 @@
+{{ define "main" }}
+  <div class="tags-page">
+    <h1 class="tags-title">
+      <span class="list-title-line2">{{ i18n "tags" | upper }}</span>
+    </h1>
+    <!-- Help text -->
+    <div class="tags-help">
+      <p>{{ i18n "tagsHelp" }}</p>
+    </div>
+    <!-- Tag cloud -->
+    <div class="tags-cloud">
+      <div class="tags-list">
+        {{ range .Data.Terms.ByCount }}
+          <a href="{{ .Page.RelPermalink }}" class="tag-item">
+            <div class="tag-chip-large">
+              <span class="tag-name">{{ .Page.Title }}</span>
+              <span class="tag-count-badge">{{ .Count }}</span>
+            </div>
+          </a>
+        {{ end }}
+      </div>
+    </div>
+
+    <!-- Kinetic ring sculpture (after Naum Gabo): vertical ice-cyan light hoops flipping inside-out -->
+    <canvas
+      id="tags-nest"
+      class="tags-nest"
+      tabindex="0"
+      aria-label="光巢：略微倾斜的冰青光导环由内向外翻转。L 键切换流光，点击暂停或播放，上下键改变视角，左右键调整速度。">
+    </canvas>
+
+    <!-- Back to home link -->
+    <div class="tags-back">
+      <a href="{{ "/" | relLangURL }}" class="tags-back-link">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="back-icon"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        {{ i18n "backToHome" }}
+      </a>
+    </div>
+  </div>
+
+  <style>
+    .tags-nest {
+      display: block;
+      width: 100%;
+      height: clamp(360px, 46vw, 600px);
+      margin: var(--spacing-xl, 2rem) 0 var(--spacing-lg, 1.5rem);
+      background: transparent;
+      border-radius: 0.75rem;
+      cursor: pointer;
+      outline-offset: -3px;
+    }
+  </style>
+
+  <script>
+    (function () {
+      var canvas = document.getElementById("tags-nest");
+      if (!canvas || !canvas.getContext) return;
+
+      // 涌环 · Constructivist line study, after Naum Gabo
+      var ctx = canvas.getContext("2d", { alpha: true });
+      var tau = Math.PI * 2, N = 46, M = 150, period = 3000;
+      var sin = Math.sin, cos = Math.cos, sqrt = Math.sqrt, max = Math.max, min = Math.min, exp = Math.exp;
+      var query = new URLSearchParams(location.search);
+      var fixed = query.has("t") || query.has("static");
+      var playing = !fixed && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var ms = Number(query.get("t")) || 0, last = 0, id = 0;
+      var angle = 0.465, speed = 1, dirty = true;
+      var w = 0, h = 0, k = 0, frame, pixels, floor, depth;
+      var points = new Float32Array((M + 1) * 6);
+      var pack = function (r, g, b) {
+        r = min(255, r); g = min(255, g); b = min(255, b);
+        // Alpha follows brightness with a small floor, so the near-black studio
+        // backdrop becomes fully transparent and the page background shows through.
+        var m = max(r, max(g, b));
+        var a = min(255, max(0, m - 14) * 1.45);
+        if (a <= 0) return 0;
+        return ((a | 0) << 24) | ((b | 0) << 16) | ((g | 0) << 8) | (r | 0);
+      };
+      var sq = function (x) { return x * x; };
+
+      // The studio reflected by a cylindrical wire: ceiling silk, flags, strip boxes, floor.
+      var env = new Float32Array(256 * 256);
+      for (var i = 0; i < 256; i++) for (var j = 0; j < 256; j++) {
+        var x = i / 127.5 - 1, y = j / 127.5 - 1;
+        var sky = 0.22 + 0.43 * max(y, 0) + 0.19 * max(-y, 0);
+        var keyLight = 0.65 * exp(-sq((y - 0.52 + x * 0.17) / 0.31));
+        var fill = 0.49 * exp(-sq((x + 0.68) / 0.21)) + 0.36 * exp(-sq((x - 0.76) / 0.14));
+        var horizon = 0.41 * exp(-sq((y + 0.39) / 0.15));
+        env[i + 256 * j] = min(1.44, (sky + keyLight + fill + horizon) *
+          (0.21 + 0.79 * (1 - exp(-sq((y + 0.065 - x * 0.11) / 0.175)))) *
+          (1 - 0.72 * exp(-sq((x - 0.33) / 0.14))));
+      }
+
+      var glow = document.createElement("canvas"), light = glow.getContext("2d");
+
+      function setup() {
+        // Render at a modest internal resolution: the renderer is per-pixel and
+        // expensive, so a huge backing store makes the first frame take seconds.
+        var ratio = min(0.9, 820 / max(1, canvas.clientWidth), 620 / max(1, canvas.clientHeight));
+        w = canvas.width = max(2, Math.round(canvas.clientWidth * ratio));
+        h = canvas.height = max(2, Math.round(canvas.clientHeight * ratio));
+        k = min(w / 11.15, h / 7.05);
+        glow.width = Math.ceil(w / 5);
+        glow.height = Math.ceil(h / 5);
+        frame = ctx.createImageData(w, h);
+        pixels = new Uint32Array(frame.data.buffer);
+        floor = new Uint32Array(w * h);
+        depth = new Float32Array(w * h);
+        var s = sin(angle), c = cos(angle);
+        for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
+          var x = (i - w * 0.5) / k, z = ((j - h * 0.48) / k - 1.08 * c) / s;
+          var d = sqrt(x * x + sq(z / 0.79));
+          var pool = exp(-sq((d - 3.46) / 1.35)) * (0.75 + 0.25 * cos(x));
+          var haze = exp(-sq((j / h - 0.3) / 0.46) - sq((i / w - 0.46) / 0.52));
+          var caustic = exp(-sq((d - 3.55) / 0.48)) * (0.65 + 0.35 * cos(x * 2.9));
+          floor[j * w + i] = pack(
+            3 + 4 * haze + 2 * pool,
+            6 + 12 * haze + 15 * pool + 8 * caustic,
+            12 + 17 * haze + 23 * pool + 9 * caustic
+          );
+        }
+        dirty = false;
+      }
+
+      // Closest point on a projected span; reconstruct the visible semicylinder and depth.
+      var rt = new Float32Array(4097);
+      var core = new Float32Array(4097), edge = new Float32Array(4097);
+      for (var i0 = 0; i0 <= 4096; i0++) {
+        var f0 = i0 / 2048 - 1;
+        core[i0] = exp(-sq(f0 / 0.28)) + 0.32 * exp(-sq(f0 / 0.55));
+        edge[i0] = exp(-sq((Math.abs(f0) - 0.84) / 0.125));
+        rt[i0] = sqrt(max(0, 1 - sq(f0)));
+      }
+
+      function shade(a) {
+        var p = points, x = p[a], y = p[a + 1], z = p[a + 2], r = p[a + 3];
+        var dx = p[a + 6] - x, dy = p[a + 7] - y, dz = p[a + 8] - z, dr = p[a + 9] - r;
+        var len2 = dx * dx + dy * dy + 0.00001, inv = 1 / len2, norm = 1 / sqrt(len2), inv3 = 1 / sqrt(len2 + dz * dz);
+        var ux = dx * norm, uy = dy * norm, tz = dz * inv3, nz = inv3 / norm;
+        var l = max(0, Math.floor(min(x, x + dx) - r - 1)), b = min(w - 1, Math.ceil(max(x, x + dx) + r + 1));
+        var top = max(0, Math.floor(min(y, y + dy) - r - 1)), bot = min(h - 1, Math.ceil(max(y, y + dy) + r + 1));
+        for (var j = top; j <= bot; j++) {
+          var v = j - y;
+          for (var i = l; i <= b; i++) {
+            var u = i - x, t = (dx * u + dy * v) * inv;
+            if (t < -0.16 || t > 1.16) continue;
+            var rad = r + dr * t, f = (v * ux - u * uy) / rad;
+            if (f < -1 || f > 1) continue;
+            var g = rt[(2048 + 2048 * f) | 0], zz = z + t * dz + rad * g / max(0.14, nz), idx = j * w + i;
+            if (depth[idx] >= zz) continue;
+            depth[idx] = zz;
+            var nx = -uy * f - ux * tz * g, ny = ux * f - uy * tz * g, eye = g * nz;
+            var ix = (127.5 + 254 * nx * eye) | 0, iy = (127.5 - 254 * ny * eye) | 0;
+            var face = p[a + 4] + (p[a + 10] - p[a + 4]) * t;
+            var foil = p[a + 5] + (p[a + 11] - p[a + 5]) * t;
+            var val = env[ix + iy * 256];
+            var fi = (2048 + 2048 * f) | 0;
+            var rim = edge[fi], strand = core[fi];
+            var spec = face * face * (sq(val) * 34 + rim * (47 + 43 * val));
+            var ice = face * (0.27 + 0.99 * foil) * strand;
+            var glass = face * (0.17 + 0.45 * val + 0.27 * rim + 0.55 * foil);
+            var hue = 0.5 + 0.5 * nx;
+            pixels[idx] = pack(
+              2 + spec + 12 * glass + 92 * sq(ice),
+              9 + spec + glass * 56 + ice * 144 + 12 * rim * hue,
+              16 + spec + glass * 87 + ice * 131 + 15 * rim * (1 - hue)
+            );
+          }
+        }
+      }
+
+      // A flared bowl, with the high shoulders and saddle of the Beijing stadium.
+      var yaw = 0.28, cy = cos(yaw), sy = sin(yaw);
+      var rings = Array.from({ length: N }, function (_, i) {
+        var phi = (i + 0.5) * tau / N, x = cos(phi), z = sin(phi);
+        var scale = Math.pow(Math.pow(Math.abs(x), 2.55) + Math.pow(Math.abs(z), 2.55), -1 / 2.55);
+        var crown = 1.17 + 0.395 * cos(2 * phi);
+        var length = 0;
+        var path = Array.from({ length: M + 1 }, function (_, j) {
+          var q = tau * j / M, sn = sin(q), cs = cos(q);
+          // Smooth corners between the roof deck, the wall and the footing.
+          var norm = Math.pow(Math.pow(sn, 6) + Math.pow(cs, 6), -1 / 6);
+          var out = (1 + sn * norm) * 0.5, up = (1 + cs * norm) * 0.5;
+          var y = -1.05 + up * (1.05 + crown + 0.14 * sin(out * Math.PI) - 0.10 * out);
+          var radius = 1.94 + 0.025 * up + out * (2.08 + 0.62 * up);
+          var lean = 0.24 * y;
+          var X = x * radius * scale + z * lean, Z = (z * radius * scale - x * lean) * 0.755;
+          return { X: X * cy - Z * sy, Z: X * sy + Z * cy, y: y, out: out, up: up, cs: cs, sn: sn, arc: 0 };
+        });
+        for (var j = 1; j <= M; j++) {
+          var a = path[j - 1], b = path[j];
+          length += Math.hypot(b.X - a.X, b.Z - a.Z, b.y - a.y);
+          b.arc = length;
+        }
+        for (var n = 0; n < path.length; n++) path[n].arc /= length;
+        var tx = z * cy + x * 0.755 * sy, tz = z * sy - x * 0.755 * cy;
+        var rx = x * cy - z * 0.755 * sy, rz = x * sy + z * 0.755 * cy;
+        return { path: path, tx: tx, tz: tz, rx: rx, rz: rz, delay: 0.028 * cos(2 * phi) + 0.014 * sin(3 * phi) };
+      });
+
+      var lit = !query.has("lines");
+
+      function draw(time) {
+        if (dirty) setup();
+        pixels.set(floor);
+        depth.fill(-1e6);
+        var s = sin(angle), c = cos(angle), clock = (time % period) / period;
+        for (var ri = 0; ri < rings.length; ri++) {
+          var ring = rings[ri], path = ring.path, delay = ring.delay;
+          var tx = ring.tx, tz = ring.tz, rx = ring.rx, rz = ring.rz;
+          var drive = clock + 0.09 + delay;
+          for (var j = 0; j <= M; j++) {
+            var pt = path[j], X = pt.X, Z = pt.Z, y = pt.y, out = pt.out, up = pt.up, arc = pt.arc;
+            // One sinuous bend follows the loop. Its crest precedes the return
+            // bend by a quarter wavelength; both vanish at the footing.
+            var phase = 2 * arc - drive, trail = phase - Math.round(phase);
+            var crest = exp(-sq(trail / 0.11));
+            var roll = tau * phase;
+            var wall = 4 * up * (1 - up), roof = 4 * out * (1 - out) * up;
+            var bend = sin(roll), curl = cos(roll);
+            var active = up * up * (3 - 2 * up);
+            var offset = (0.195 * wall + 0.184 * roof + 0.047 * active) * bend;
+            var delta = (0.135 * wall + 0.062 * active) * (2 * out - 1) * (1 - 0.58 * out) * curl;
+            var lift = (0.035 * active + 0.104 * roof) * curl + 0.02 * wall * bend;
+            var yy = y + lift;
+            var xx = X + tx * offset + rx * delta, zz = Z + tz * offset + rz * delta;
+            var d = zz * c + yy * s, sc = 1 / (1 - 0.026 * d);
+            var a = 6 * j;
+            points[a] = w * 0.5 + k * xx * sc;
+            points[a + 1] = h * 0.485 + k * (zz * s - yy * c) * sc;
+            points[a + 2] = k * d * sc;
+            points[a + 3] = k * 0.043 * sc;
+            var facing = pt.sn * Z * 0.25 * c + pt.cs * s;
+            points[a + 4] = 0.56 + 0.23 * facing + 0.25 * up + 0.115 * out;
+            points[a + 5] = lit ? 0.45 * crest : 0;
+          }
+          for (var jj = 0; jj < M; jj++) shade(6 * jj);
+        }
+        ctx.putImageData(frame, 0, 0);
+        if (glow.width > 0 && glow.height > 0) {
+          light.drawImage(canvas, 0, 0, glow.width, glow.height);
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          ctx.globalAlpha = 0.40;
+          ctx.filter = "blur(" + Math.max(2, k * 0.073) + "px)";
+          ctx.drawImage(glow, 0, 0, w, h);
+          ctx.restore();
+        }
+      }
+
+      function tick(t) {
+        if (playing) {
+          if (last) ms += min(90, t - last) * speed;
+          last = t;
+          draw(ms);
+          id = requestAnimationFrame(tick);
+        }
+      }
+      function toggle() {
+        playing = !playing;
+        last = 0;
+        cancelAnimationFrame(id);
+        if (playing) id = requestAnimationFrame(tick);
+      }
+      function key(e) {
+        if (!e.key) return;
+        if (e.key.toLowerCase() === "l") { lit = !lit; draw(ms); }
+        if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(); }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          angle = max(0.12, min(0.85, angle + (e.key === "ArrowUp" ? 0.05 : -0.05)));
+          dirty = true;
+          draw(ms);
+        }
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          speed = max(0.25, min(2, speed + (e.key === "ArrowRight" ? 0.25 : -0.25)));
+        }
+      }
+      var observer = new ResizeObserver(function () { dirty = true; if (!playing) draw(ms); });
+      observer.observe(canvas);
+      canvas.addEventListener("click", toggle);
+      canvas.addEventListener("keydown", key);
+      var t0 = typeof performance !== "undefined" ? performance.now() : 0;
+      draw(ms);
+      // This renderer is per-pixel and expensive. If a single frame costs too much,
+      // keep the still frame instead of animating at ~1 fps (and never going black).
+      var frameCost = (typeof performance !== "undefined" ? performance.now() : 0) - t0;
+      if (playing && frameCost > 120) playing = false;
+      if (playing) id = requestAnimationFrame(tick);
+    })();
+  </script>
+{{ end }}

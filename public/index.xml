@@ -1,17 +1,19 @@
-<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
-    <channel>
-        <title>我的全新 Hugo 网站</title>
-        <link>http://localhost:64059/</link>
-        <description>This is my cool site</description>
-        <generator>Hugo -- gohugo.io</generator><language>zh-CN</language><lastBuildDate>Fri, 28 Nov 2025 16:58:56 &#43;0800</lastBuildDate>
-            <atom:link href="http://localhost:64059/index.xml" rel="self" type="application/rss+xml" />
-        <item>
-    <title>Test1</title>
-    <link>http://localhost:64059/posts/test1/</link>
-    <pubDate>Fri, 28 Nov 2025 16:58:56 &#43;0800</pubDate>
-    <author>xxxx</author>
-    <guid>http://localhost:64059/posts/test1/</guid>
-    <description><![CDATA[]]></description>
-</item>
-</channel>
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>我的全新 Hugo 网站</title>
+    <link>http://localhost:1314/</link>
+    <description>Recent content on 我的全新 Hugo 网站</description>
+    <generator>Hugo</generator>
+    <language>zh-CN</language>
+    <lastBuildDate>Fri, 28 Nov 2025 16:58:56 +0800</lastBuildDate>
+    <atom:link href="http://localhost:1314/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Hugo部署网站第一章</title>
+      <link>http://localhost:1314/posts/test1/</link>
+      <pubDate>Fri, 28 Nov 2025 16:58:56 +0800</pubDate>
+      <guid>http://localhost:1314/posts/test1/</guid>
+      <description>&lt;h2 id=&#34;hugo主题的应用流程---loveit为例&#34;&gt;hugo主题的应用流程 - loveIt为例&lt;/h2&gt;&#xA;&lt;p&gt;&lt;a href=&#34;https://hugoloveit.com/zh-cn/theme-documentation-basics/#1-%E5%87%86%E5%A4%87&#34;&gt;官方指南&lt;/a&gt;&lt;/p&gt;&#xA;&lt;p&gt;本网站目前按照hugo-loveIt主题官方指南搭建。&#xA;但存在几个社交网站比如x、ins的跳转问题，暂未修复。&lt;/p&gt;</description>
+    </item>
+  </channel>
 </rss>
