@@ -69,7 +69,7 @@
 
       // 涌环 · Constructivist line study, after Naum Gabo
       var ctx = canvas.getContext("2d", { alpha: true });
-      var tau = Math.PI * 2, N = 46, M = 150, period = 3000;
+      var tau = Math.PI * 2, N = 69, M = 216, period = 3000;
       var sin = Math.sin, cos = Math.cos, sqrt = Math.sqrt, max = Math.max, min = Math.min, exp = Math.exp;
       var query = new URLSearchParams(location.search);
       var fixed = query.has("t") || query.has("static");
@@ -105,9 +105,7 @@
       var glow = document.createElement("canvas"), light = glow.getContext("2d");
 
       function setup() {
-        // Render at a modest internal resolution: the renderer is per-pixel and
-        // expensive, so a huge backing store makes the first frame take seconds.
-        var ratio = min(0.9, 820 / max(1, canvas.clientWidth), 620 / max(1, canvas.clientHeight));
+        var ratio = min(2.6, 1980 / max(1, canvas.clientWidth), 1380 / max(1, canvas.clientHeight));
         w = canvas.width = max(2, Math.round(canvas.clientWidth * ratio));
         h = canvas.height = max(2, Math.round(canvas.clientHeight * ratio));
         k = min(w / 11.15, h / 7.05);
@@ -281,12 +279,7 @@
       observer.observe(canvas);
       canvas.addEventListener("click", toggle);
       canvas.addEventListener("keydown", key);
-      var t0 = typeof performance !== "undefined" ? performance.now() : 0;
       draw(ms);
-      // This renderer is per-pixel and expensive. If a single frame costs too much,
-      // keep the still frame instead of animating at ~1 fps (and never going black).
-      var frameCost = (typeof performance !== "undefined" ? performance.now() : 0) - t0;
-      if (playing && frameCost > 120) playing = false;
       if (playing) id = requestAnimationFrame(tick);
     })();
   </script>
