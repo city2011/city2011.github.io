@@ -390,19 +390,9 @@
         pixels = new Uint32Array(frame.data.buffer);
         floor = new Uint32Array(w * h);
         depth = new Float32Array(w * h);
-        var s = sin(angle), c = cos(angle);
-        for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
-          var x = (i - w * 0.5) / k, z = ((j - h * 0.48) / k - 1.08 * c) / s;
-          var d = sqrt(x * x + sq(z / 0.79));
-          var pool = exp(-sq((d - 3.46) / 1.35)) * (0.75 + 0.25 * cos(x));
-          var haze = exp(-sq((j / h - 0.3) / 0.46) - sq((i / w - 0.46) / 0.52));
-          var caustic = exp(-sq((d - 3.55) / 0.48)) * (0.65 + 0.35 * cos(x * 2.9));
-          floor[j * w + i] = pack(
-            3 + 4 * haze + 2 * pool,
-            6 + 12 * haze + 15 * pool + 8 * caustic,
-            12 + 17 * haze + 23 * pool + 9 * caustic
-          );
-        }
+        
+        
+        floor.fill(0);
         dirty = false;
       }
 
